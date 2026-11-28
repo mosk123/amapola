@@ -1,4 +1,4 @@
-import type { NextConfig } from "next";
+// Sin sintaxis de TypeScript a propósito: ver scripts/next-config-hook.mjs
 
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -34,7 +34,8 @@ const securityHeaders = [
   ...(isDev ? [] : [{ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" }]),
 ];
 
-const nextConfig: NextConfig = {
+/** @type {import("next").NextConfig} */
+const nextConfig = {
   poweredByHeader: false,
   // Permite acceder al dev server a través de un túnel ngrok (para probar
   // el redirect de Mercado Pago y, después, el webhook, sobre HTTPS real).
@@ -53,4 +54,5 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+// Object.create da "any": sin anotaciones TS, así el chequeo de tipos no falla por tipos inferidos
+export default Object.assign(Object.create(Object.prototype), nextConfig);

@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev --turbopack",
-    "build": "next build --webpack",
+    "build": "node --import ./scripts/next-config-hook.mjs node_modules/next/dist/bin/next build --webpack",
     "start": "next start",
     "lint": "eslint .",
     "db:seed": "tsx --env-file=.env.local scripts/seed-db.ts"
