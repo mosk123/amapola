@@ -40,7 +40,7 @@ const CAT_IMAGES: Record<string, string> = {
 const FEATURED: { id: string; variant?: ColorKey }[] = [
   { id: "conjunto-diseno", variant: "rojo" },
   { id: "remera-violeta" },
-  { id: "enterito-hojitas", variant: "crudo" },
+  { id: "vestido-rosa", variant: "rosa" },
 ];
 
 export default async function Home() {

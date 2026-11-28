@@ -241,5 +241,16 @@ export const TEST_PRODUCTS: Product[] = [
     short: "Vestido con canesú calado.", desc: TEXTO,
     gallery: { lacre: serie("vestido", "vestidoLacreclaro", 3) },
   },
+  {
+    // Vestido Rosa Bebé: tejido con aguja circular
+    id: "vestido-rosa", name: "Vestido Rosa Bebé", cat: "vestidos", audience: "Clásico",
+    price: 133333, colors: ["rosa"], sizes: TALLES_VESTIDO,
+    stock: { rosa: ["18-24 m"] },
+    measures: [M_VESTIDO],
+    composition: "Hilo de algodón 8/3",
+    badge: "Nuevo", fiber: "Algodón",
+    short: "Vestido tejido a mano con aguja circular.", desc: TEXTO,
+    gallery: { rosa: serie("vestido", "vestidoRosa", 3) },
+  },
 
 ];
