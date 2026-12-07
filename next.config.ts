@@ -3,18 +3,21 @@
 const isDev = process.env.NODE_ENV !== "production";
 
 /**
- * Política de contenido: solo se cargan recursos del propio sitio y fotos de Cloudinary.
+ * Política de contenido: solo se cargan recursos del propio sitio, fotos de Cloudinary y
+ * Google Analytics (script de googletagmanager y envío de visitas a google-analytics).
  * 'unsafe-inline' en scripts lo necesita Next para hidratar sin nonces (los nonces obligan a
  * renderizar todo dinámico); en estilos, por los estilos inline de los componentes.
  * En desarrollo se suman eval y websockets para el recargado en caliente.
  */
+const GA = "https://*.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com";
+
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
+  `script-src 'self' 'unsafe-inline' ${GA}${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://res.cloudinary.com",
+  `img-src 'self' data: blob: https://res.cloudinary.com ${GA}`,
   "font-src 'self' data:",
-  `connect-src 'self'${isDev ? " ws: wss:" : ""}`,
+  `connect-src 'self' ${GA}${isDev ? " ws: wss:" : ""}`,
   "frame-src 'none'",
   "frame-ancestors 'none'",
   "object-src 'none'",

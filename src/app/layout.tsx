@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
+import Script from "next/script";
 import "./globals.css";
 import { CartProvider } from "@/context/CartContext";
 import { CatalogProvider } from "@/context/CatalogContext";
@@ -49,6 +50,10 @@ export const metadata: Metadata = {
   description: "Sweaters, remeras, conjuntos y bodys tejidos a mano con lanas y algodones naturales. Para niños y el hogar.",
 };
 
+// Etiqueta de Google Analytics (cuenta de Amapola). Solo en producción, para no contar las pruebas locales.
+const GA_TAG = "GTM-NGFR3KB6";
+const measure = process.env.NODE_ENV === "production";
+
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // Catálogo (Supabase) disponible para los componentes del cliente: buscador, catálogo, carrito
   const catalog = (await getCatalog()).filter((p) => !p.hidden);
@@ -66,6 +71,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </div>
         </CartProvider>
         </CatalogProvider>
+        {measure && (
+          <>
+            <Script src={`https://www.googletagmanager.com/gtag/js?id=${GA_TAG}`} strategy="afterInteractive" />
+            <Script id="google-tag" strategy="afterInteractive">
+              {`window.dataLayer = window.dataLayer || []; function gtag(){dataLayer.push(arguments);} gtag('js', new Date());`}
+            </Script>
+          </>
+        )}
       </body>
     </html>
   );
