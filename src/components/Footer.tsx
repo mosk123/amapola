@@ -61,7 +61,12 @@ export default function Footer() {
         font: "400 12px/1.4 var(--ui-font)", opacity: .6,
       }}>
         <span>© 2026 Amapola Tejidos Artesanales</span>
-        <span style={{ fontFamily: "'IBM Plex Mono', monospace" }}>Hecho con cariño</span>
+        <span>
+          Sitio web por{" "}
+          <a href="https://rubrato.com.ar" target="_blank" rel="noopener" style={{ color: "inherit", textDecoration: "underline", textUnderlineOffset: 3 }}>
+            Rubrato
+          </a>
+        </span>
       </div>
     </footer>
   );
