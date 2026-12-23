@@ -33,6 +33,6 @@
     "js-yaml": "^4.3.3",
     "flatted": "^3.5.0",
     "axios": "1.23.0",
-    "postal-mime": "4.2.1"
+    "postal-mime": "4.2.2"
   }
 }
