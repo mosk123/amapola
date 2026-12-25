@@ -50,7 +50,7 @@ export default function CartDrawer() {
           <h2 style={{ margin: 0, font: "600 21px/1 var(--head-fam,'Caveat',cursive)", color: "var(--ink)" }}>
             Tu carrito
           </h2>
-          <button onClick={closeCart} style={ICON_BTN}><Icon name="close" /></button>
+          <button onClick={closeCart} style={ICON_BTN} aria-label="Cerrar carrito"><Icon name="close" /></button>
         </div>
 
         {/* Vacío */}

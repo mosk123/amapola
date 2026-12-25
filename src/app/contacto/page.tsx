@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Eyebrow from "@/components/Eyebrow";
 import Icon from "@/components/Icon";
+import { postJson } from "@/lib/post-json";
 import { SOCIAL, whatsappLink } from "@/lib/store-config";
 
 // Cada tarjeta abre su canal (href)
@@ -27,13 +28,7 @@ export default function ContactPage() {
     setSending(true);
     setError(null);
     try {
-      const res = await fetch("/api/contacto", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, empresa }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "No pudimos enviar el mensaje.");
+      await postJson("/api/contacto", { ...form, empresa }, "No pudimos enviar el mensaje.");
       setSent(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "No pudimos enviar el mensaje.");

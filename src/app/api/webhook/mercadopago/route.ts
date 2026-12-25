@@ -21,7 +21,7 @@ const notifiedPaymentIds = new Set<string>();
 export async function POST(request: NextRequest) {
   let body: WebhookBody = {};
   try {
-    body = await request.json();
+    body = ((await request.json()) ?? {}) as WebhookBody;
   } catch {
     // Body vacío/no-JSON: no hay nada que procesar, pero confirmamos recepción
     // para que Mercado Pago no reintente algo que nunca va a poder leer.
@@ -87,6 +87,9 @@ export async function POST(request: NextRequest) {
         console.log(`[webhook] Pago ${paymentId} ya había disparado notificaciones — se ignora el reintento.`);
         break;
       }
+      // Se anota ANTES de procesar: MP suele mandar dos avisos del mismo pago casi a la vez.
+      // Si algo falla más abajo se borra, para que el reintento de MP lo procese.
+      notifiedPaymentIds.add(String(paymentId));
 
       const rawOrderData = (payment.metadata as Record<string, unknown> | undefined)?.order_data;
       if (typeof rawOrderData !== "string") {
@@ -94,6 +97,7 @@ export async function POST(request: NextRequest) {
         break;
       }
 
+      let alreadySold = false;
       let order: OrderInfo & { variantIds?: string[] };
       try {
         order = JSON.parse(rawOrderData) as OrderInfo & { variantIds?: string[] };
@@ -113,18 +117,19 @@ export async function POST(request: NextRequest) {
           }
           const marked = await markSold(variantIds, paymentRef);
           if (marked < variantIds.length) {
+            alreadySold = true;
             console.warn(`[webhook] Pago ${paymentId}: ${variantIds.length - marked} prenda(s) ya figuraban vendidas — revisar posible doble venta.`);
           }
           revalidatePath("/", "layout"); // el catálogo muestra "Agotado" al instante
         } catch (err) {
           console.error(`[webhook] No se pudo marcar vendido el pago ${paymentId}:`, err);
+          notifiedPaymentIds.delete(String(paymentId));
           // 5xx: Mercado Pago reintenta y volvemos a intentar marcarlo
           return NextResponse.json({ error: "No se pudo actualizar el stock." }, { status: 502 });
         }
       }
 
-      notifiedPaymentIds.add(String(paymentId));
-      await Promise.all([sendBuyerOrderEmail(order), notifyAdminNewOrder(order)]);
+      await Promise.all([sendBuyerOrderEmail(order), notifyAdminNewOrder(order, { alreadySold })]);
       break;
     }
     case "rejected":

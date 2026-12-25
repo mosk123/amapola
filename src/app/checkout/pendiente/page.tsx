@@ -1,3 +1,4 @@
+import ClearCart from "@/components/ClearCart";
 import ResultPage from "../ResultPage";
 
 interface Props {
@@ -6,7 +7,8 @@ interface Props {
 
 export default async function CheckoutPendientePage({ searchParams }: Props) {
   const { payment_id } = await searchParams;
-  return (
+  return (<>
+    {payment_id && <ClearCart />}
     <ResultPage
       icon="clock"
       eyebrow="Pago pendiente"
@@ -15,5 +17,5 @@ export default async function CheckoutPendientePage({ searchParams }: Props) {
       paymentId={payment_id}
       accentColor="var(--brand-mustard)"
     />
-  );
+  </>);
 }

@@ -21,7 +21,7 @@ const REVALIDATE_SECONDS = 60;
 type Piece = { name: string; size: string };
 type VariantRow = {
   id: string; color: string; size: string | null; pieces: Piece[] | null;
-  price: number | null; status: "disponible" | "vendida";
+  price: number | null; status: "disponible" | "vendida"; payment_ref: string | null; sold_at: string | null;
 };
 type ImageRow = { color: string | null; path: string; position: number };
 type ProductRow = {
@@ -46,6 +46,14 @@ async function get<T>(path: string, fresh: boolean): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+/**
+ * Reserva por transferencia que ya pasó el plazo: se muestra disponible aunque la base todavía no la haya
+ * liberado (eso pasa recién en el próximo checkout, ver releaseExpiredReservations).
+ */
+const isExpiredReservation = (v: VariantRow) =>
+  v.status === "vendida" && !!v.payment_ref?.startsWith(TRANSFER_PENDING) && !!v.sold_at &&
+  Date.parse(v.sold_at) < Date.now() - TRANSFER_RESERVATION_HOURS * 3600_000;
+
 function toProduct(r: ProductRow, guides: Map<string, GuideRow>): Product {
   const colors = r.colors as ColorKey[];
   const stock: NonNullable<Product["stock"]> = {};
@@ -56,7 +64,7 @@ function toProduct(r: ProductRow, guides: Map<string, GuideRow>): Product {
 
   for (const color of colors) {
     const vs = r.product_variants.filter((v) => v.color === color);
-    const available = vs.filter((v) => v.status === "disponible");
+    const available = vs.filter((v) => v.status === "disponible" || isExpiredReservation(v));
     // Todas las prendas de ese color vendidas → cartel "Agotado"
     if (vs.length > 0 && available.length === 0) soldOut.push(color);
     const price = vs.find((v) => v.price != null)?.price;
@@ -149,15 +157,17 @@ export async function isPaymentProcessed(paymentRef: string): Promise<boolean> {
   return ((await res.json()) as unknown[]).length > 0;
 }
 
-/** Vuelve a "disponible" las prendas marcadas con esa referencia (ej: pedido que no se pudo completar). */
-export async function releaseSold(paymentRef: string): Promise<void> {
-  if (!URL || !WRITE_KEY) return;
-  await fetch(`${URL}/rest/v1/product_variants?payment_ref=eq.${encodeURIComponent(paymentRef)}`, {
+/** Vuelve a "disponible" las prendas marcadas con esa referencia (ej: pedido que no se pudo completar). Devuelve cuántas liberó. */
+export async function releaseSold(paymentRef: string): Promise<number> {
+  if (!URL || !WRITE_KEY) return 0;
+  const res = await fetch(`${URL}/rest/v1/product_variants?payment_ref=eq.${encodeURIComponent(paymentRef)}`, {
     method: "PATCH",
-    headers: { apikey: WRITE_KEY, "Content-Type": "application/json", Prefer: "return=minimal" },
+    headers: { apikey: WRITE_KEY, "Content-Type": "application/json", Prefer: "return=representation" },
     body: JSON.stringify({ status: "disponible", sold_at: null, payment_ref: null }),
     cache: "no-store",
   });
+  if (!res.ok) throw new Error(`Supabase ${res.status}: ${await res.text()}`);
+  return ((await res.json()) as unknown[]).length;
 }
 
 /* ── Reservas de pedidos por transferencia ──

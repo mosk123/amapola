@@ -8,6 +8,7 @@ import { SHIPPING_OPTIONS, availableShippingMethods, shippingFor, type ShippingM
 import { COLORS, fmt } from "@/lib/data";
 import { TRANSFER_DISCOUNT_RATE } from "@/lib/store-config";
 import Eyebrow from "@/components/Eyebrow";
+import { postJson } from "@/lib/post-json";
 import Btn from "@/components/Btn";
 import Icon from "@/components/Icon";
 
@@ -60,23 +61,18 @@ export default function CheckoutClient() {
   const discount = paymentMethod === "transferencia" ? Math.round(subtotal * TRANSFER_DISCOUNT_RATE) : 0;
   const total = subtotal - discount + (shipping?.cost ?? 0);
 
+  const orderBody = () => ({
+    items: items.map((it) => ({ id: it.id, color: it.color, size: it.size, qty: it.qty })),
+    contact: form,
+    shippingMethod,
+  });
+
   const handlePayMercadoPago = async () => {
     setSubmitting(true);
     setSubmitNote(null);
     try {
-      const res = await fetch("/api/checkout", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          items: items.map((it) => ({ id: it.id, color: it.color, size: it.size, qty: it.qty })),
-          contact: form,
-          shippingMethod,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.init_point) {
-        throw new Error(data.error || "No pudimos iniciar el pago.");
-      }
+      const data = await postJson<{ init_point?: string }>("/api/checkout", orderBody(), "No pudimos iniciar el pago. Probá de nuevo.");
+      if (!data.init_point) throw new Error("No pudimos iniciar el pago. Probá de nuevo.");
       window.location.href = data.init_point;
     } catch (err) {
       setSubmitNote(err instanceof Error ? err.message : "No pudimos iniciar el pago. Probá de nuevo.");
@@ -88,21 +84,9 @@ export default function CheckoutClient() {
     setSubmitting(true);
     setSubmitNote(null);
     try {
-      const res = await fetch("/api/checkout/transferencia", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          items: items.map((it) => ({ id: it.id, color: it.color, size: it.size, qty: it.qty })),
-          contact: form,
-          shippingMethod,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "No pudimos registrar el pedido.");
-      }
+      const data = await postJson<{ orderId: string; mailSent: boolean }>("/api/checkout/transferencia", orderBody(), "No pudimos registrar el pedido. Probá de nuevo.");
       clearCart();
-      router.push(`/checkout/transferencia-confirmado?orderId=${encodeURIComponent(data.orderId)}`);
+      router.push(`/checkout/transferencia-confirmado?orderId=${encodeURIComponent(data.orderId)}${data.mailSent ? "" : "&mail=no"}`);
     } catch (err) {
       setSubmitNote(err instanceof Error ? err.message : "No pudimos registrar el pedido. Probá de nuevo.");
       setSubmitting(false);

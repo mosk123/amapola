@@ -16,7 +16,8 @@ public/images/products/
 public/images/products-web/
 
 # configuración local de Claude Code (permisos, sesiones) — nunca al repo
-.claude/
+.claude/*
+!.claude/skills/
 
 # caché de compilación de TypeScript
 *.tsbuildinfo

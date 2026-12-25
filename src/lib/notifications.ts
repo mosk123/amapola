@@ -164,7 +164,10 @@ function adminActionButtons(orderId: string): string {
   return btn(confirm, "✅ Pago recibido", BRAND.coral) + btn(release, "Liberar prendas", BRAND.plum);
 }
 
-function buildAdminEmailHtml(order: OrderInfo): string {
+const ALREADY_SOLD_TEXT =
+  "El pago entró, pero alguna prenda de este pedido ya estaba vendida a otra persona. Escribile a quien compró para ofrecerle otra o devolverle el dinero desde Mercado Pago.";
+
+function buildAdminEmailHtml(order: OrderInfo, alreadySold = false): string {
   const { contact } = order;
   const isTransfer = order.paymentMethod === "transferencia";
   const statusColor = isTransfer ? BRAND.mustard : BRAND.coral;
@@ -186,6 +189,7 @@ function buildAdminEmailHtml(order: OrderInfo): string {
         <span style="display:inline-block;padding:5px 12px;border-radius:999px;background:${statusColor};color:#FFFFFF;font:700 12px/1.4 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;">
           ${statusText}
         </span>
+        ${alreadySold ? `<p style="margin:14px 0 0;padding:14px 16px;border:2px solid ${BRAND.coral};border-radius:12px;font:700 14px/1.5 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:${BRAND.ink};">⚠️ ${ALREADY_SOLD_TEXT}</p>` : ""}
         <p style="margin:14px 0 4px;font:700 20px/1.3 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:${BRAND.ink};">
           Pedido nuevo — ${fmt(order.total)}
         </p>
@@ -246,16 +250,16 @@ Dirección: ${contact.street}, ${contact.city}, ${contact.province} (${contact.p
 ${itemsList}`;
 }
 
-/** Envía el mail de confirmación al comprador. No lanza — si falla, solo loguea (no debe romper el checkout/webhook). */
-export async function sendBuyerOrderEmail(order: OrderInfo): Promise<void> {
+/** Envía el mail de confirmación al comprador. No lanza (no debe romper el checkout/webhook): devuelve si salió. */
+export async function sendBuyerOrderEmail(order: OrderInfo): Promise<boolean> {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) {
     console.error("[notifications] Falta RESEND_API_KEY — no se pudo enviar el mail al comprador.");
-    return;
+    return false;
   }
   try {
     const resend = new Resend(apiKey);
-    await resend.emails.send({
+    const { error } = await resend.emails.send({
       from: resendFrom(),
       to: order.contact.email,
       subject:
@@ -264,13 +268,20 @@ export async function sendBuyerOrderEmail(order: OrderInfo): Promise<void> {
           : `Pedido #${order.orderId} confirmado`,
       html: buildBuyerEmailHtml(order),
     });
+    // Resend no lanza cuando rechaza el envío: avisa en `error`
+    if (error) console.error("[notifications] Resend rechazó el mail al comprador:", error);
+    return !error;
   } catch (err) {
     console.error("[notifications] Error enviando el mail al comprador:", err);
+    return false;
   }
 }
 
-/** Avisa al vendedor (mail + WhatsApp) que hay un pedido nuevo. No lanza — best-effort. */
-export async function notifyAdminNewOrder(order: OrderInfo): Promise<void> {
+/**
+ * Avisa al vendedor (mail + WhatsApp) que hay un pedido nuevo. No lanza — best-effort.
+ * `alreadySold`: se cobró, pero alguna prenda ya estaba vendida a otra persona (hay que devolver o reponer).
+ */
+export async function notifyAdminNewOrder(order: OrderInfo, { alreadySold = false } = {}): Promise<void> {
   const resendKey = process.env.RESEND_API_KEY;
   const adminEmail = process.env.ADMIN_EMAIL;
   if (!resendKey || !adminEmail) {
@@ -278,12 +289,13 @@ export async function notifyAdminNewOrder(order: OrderInfo): Promise<void> {
   } else {
     try {
       const resend = new Resend(resendKey);
-      await resend.emails.send({
+      const { error } = await resend.emails.send({
         from: resendFrom(),
         to: adminEmail,
-        subject: `Nuevo pedido #${order.orderId} (${order.paymentMethod})`,
-        html: buildAdminEmailHtml(order),
+        subject: `${alreadySold ? "⚠️ REVISAR: prenda ya vendida — " : ""}Nuevo pedido #${order.orderId} (${order.paymentMethod})`,
+        html: buildAdminEmailHtml(order, alreadySold),
       });
+      if (error) console.error("[notifications] Resend rechazó el mail al vendedor:", error);
     } catch (err) {
       console.error("[notifications] Error avisando por mail al vendedor:", err);
     }
@@ -299,7 +311,7 @@ export async function notifyAdminNewOrder(order: OrderInfo): Promise<void> {
     await client.messages.create({
       from: `whatsapp:${TWILIO_WHATSAPP_FROM}`,
       to: `whatsapp:${TWILIO_WHATSAPP_TO}`,
-      body: adminWhatsappBody(order),
+      body: (alreadySold ? `⚠️ ${ALREADY_SOLD_TEXT}\n\n` : "") + adminWhatsappBody(order),
     });
   } catch (err) {
     console.error("[notifications] Error avisando por WhatsApp al vendedor:", err);

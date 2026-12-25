@@ -1,6 +1,6 @@
 /** Datos del negocio que no son secretos pero tampoco están en el código de UI. */
 
-// TODO: alias real cuando lo tengamos — por ahora inventado a pedido, para poder probar el flujo.
+// Alias confirmado por el dueño el 25/12/2026.
 export const TRANSFER_ALIAS = "amapola.knit";
 
 // WhatsApp de Amapola tal como se muestra en el mail de transferencia (mismo que WHATSAPP_NUMBER).

@@ -1,3 +1,4 @@
+import ClearCart from "@/components/ClearCart";
 import ResultPage from "../ResultPage";
 
 interface Props {
@@ -6,7 +7,8 @@ interface Props {
 
 export default async function CheckoutExitoPage({ searchParams }: Props) {
   const { payment_id } = await searchParams;
-  return (
+  return (<>
+    {payment_id && <ClearCart />}
     <ResultPage
       icon="check"
       eyebrow="Pago aprobado"
@@ -14,5 +16,5 @@ export default async function CheckoutExitoPage({ searchParams }: Props) {
       message="Ya recibimos tu pago y en breve te va a llegar un email con los detalles del pedido."
       paymentId={payment_id}
     />
-  );
+  </>);
 }

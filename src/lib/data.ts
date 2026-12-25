@@ -316,7 +316,7 @@ export function validateCartLine(
   const color = item.color as ColorKey;
   if (!product.colors.includes(color)) return { error: `Color inválido para ${product.name}` };
   if (product.soldOut?.includes(color)) return { error: `${product.name} (${COLORS[color]?.label}) está agotado` };
-  if (Math.floor(item.qty) !== 1) return { error: `${product.name}: cada prenda es única, se puede comprar 1` };
+  if (item.qty !== 1) return { error: `${product.name}: cada prenda es única, se puede comprar 1` };
   const pieces = product.pieces?.[color];
   const okSize = pieces
     ? item.size === pieces.map((pc) => `${pc.name} ${pc.size}`).join(" · ")

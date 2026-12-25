@@ -13,7 +13,7 @@ const GLOBAL = { limit: 30, windowMs: 60 * 60_000 };
 export async function POST(req: Request) {
   let body: { nombre?: unknown; email?: unknown; mensaje?: unknown; empresa?: unknown };
   try {
-    body = await req.json();
+    body = (await req.json()) ?? {};
   } catch {
     return NextResponse.json({ error: "Pedido inválido." }, { status: 400 });
   }

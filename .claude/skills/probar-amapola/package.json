@@ -1,0 +1,13 @@
+{
+  "name": "probar-amapola",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "probar": "node probar.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.56.0",
+    "pg": "^8.23.1",
+    "supabase": "^3.6.0"
+  }
+}

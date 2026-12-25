@@ -25,8 +25,7 @@ export async function POST(request: NextRequest) {
     if (action === "confirmar") {
       result = (await confirmReservation(orderId)) > 0 ? "confirmado" : "sin-cambios";
     } else {
-      await releaseSold(TRANSFER_PENDING + orderId);
-      result = "liberado";
+      result = (await releaseSold(TRANSFER_PENDING + orderId)) > 0 ? "liberado" : "sin-cambios";
       revalidatePath("/", "layout"); // las prendas vuelven a verse disponibles
     }
   } catch (err) {

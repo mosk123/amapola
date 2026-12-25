@@ -99,7 +99,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "No pudimos reservar las prendas. Probá de nuevo en un momento." }, { status: 503 });
   }
 
-  await Promise.all([sendBuyerOrderEmail(order), notifyAdminNewOrder(order)]);
+  const [mailSent] = await Promise.all([sendBuyerOrderEmail(order), notifyAdminNewOrder(order)]);
 
-  return NextResponse.json({ orderId, total });
+  return NextResponse.json({ orderId, total, mailSent });
 }
