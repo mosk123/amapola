@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useState, useCallback, useEffect } from "react";
+import { createContext, useContext, useState, useCallback, useEffect, useRef } from "react";
 import type { CartItem, ColorKey, Product } from "@/types";
 import { priceOf } from "@/lib/data";
 import { useCatalog } from "@/context/CatalogContext";
@@ -13,25 +13,46 @@ import { useCatalog } from "@/context/CatalogContext";
 const STORAGE_KEY = "amapola-cart-v1";
 type StoredLine = { id: string; color: string; size: string };
 
-function restoreCart(catalog: Product[]): CartItem[] {
+function readStored(): StoredLine[] {
   try {
     const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]") as unknown;
-    if (!Array.isArray(raw)) return [];
-    const out: CartItem[] = [];
-    for (const line of raw as StoredLine[]) {
-      const product = catalog.find((p) => p.id === line?.id);
-      const color = line?.color as ColorKey;
-      if (!product || !product.colors.includes(color) || product.soldOut?.includes(color)) continue;
-      if (typeof line.size !== "string") continue;
-      out.push({ ...product, price: priceOf(product, color), color, size: line.size, qty: 1 });
-    }
-    return out;
+    return Array.isArray(raw) ? (raw as StoredLine[]).filter((l) => l && typeof l.id === "string" && typeof l.size === "string") : [];
   } catch {
     return [];
   }
 }
 
-function saveCart(items: CartItem[]) {
+/** Arma la prenda del carrito con los datos del catálogo, o null si ese catálogo no la tiene disponible. */
+function toCartItem(line: StoredLine, catalog: Product[]): CartItem | null {
+  const product = catalog.find((p) => p.id === line.id);
+  const color = line.color as ColorKey;
+  if (!product || !product.colors.includes(color) || product.soldOut?.includes(color)) return null;
+  return { ...product, price: priceOf(product, color), color, size: line.size, qty: 1 };
+}
+
+const sameLine = (a: StoredLine, b: StoredLine) => a.id === b.id && a.color === b.color && a.size === b.size;
+
+/**
+ * Rearma el carrito guardado. Las páginas se guardan ya armadas y pueden traer un catálogo viejo: antes de
+ * descartar una prenda que ahí no está, se consulta al servidor. Si no se puede consultar vuelve en `unknown`.
+ */
+async function restoreCart(catalog: Product[]): Promise<{ items: CartItem[]; unknown: StoredLine[] }> {
+  const lines = readStored();
+  const isItem = (it: CartItem | null): it is CartItem => it !== null;
+  const missing = lines.filter((l) => !toCartItem(l, catalog));
+  if (missing.length === 0) return { items: lines.map((l) => toCartItem(l, catalog)).filter(isItem), unknown: [] };
+  try {
+    const query = new URLSearchParams([...new Set(missing.map((l) => l.id))].map((id) => ["id", id]));
+    const res = await fetch(`/api/carrito?${query}`, { cache: "no-store", signal: AbortSignal.timeout(6000) });
+    if (!res.ok) throw new Error(String(res.status));
+    const live = (await res.json()) as Product[];
+    return { items: lines.map((l) => toCartItem(l, catalog) ?? toCartItem(l, live)).filter(isItem), unknown: [] };
+  } catch {
+    return { items: lines.map((l) => toCartItem(l, catalog)).filter(isItem), unknown: missing };
+  }
+}
+
+function saveCart(items: StoredLine[]) {
   try {
     const lines: StoredLine[] = items.map((i) => ({ id: i.id, color: i.color, size: i.size }));
     localStorage.setItem(STORAGE_KEY, JSON.stringify(lines));
@@ -62,18 +83,25 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([]);
   const [ready, setReady] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
+  // Prendas guardadas que no se pudieron consultar (sin conexión): no se muestran, pero tampoco se borran
+  const unknown = useRef<StoredLine[]>([]);
 
   // Leer el carrito guardado una sola vez, al montar (en el servidor no hay localStorage)
   useEffect(() => {
-    const restored = restoreCart(catalog);
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- sincroniza con localStorage al montar
-    setItems((prev) => (prev.length > 0 ? prev : restored));
-    setReady(true);
+    let active = true;
+    restoreCart(catalog).then((restored) => {
+      if (!active) return;
+      unknown.current = restored.unknown;
+      // Mientras se leía pudo haber agregado otra prenda: se suma a las guardadas
+      setItems((prev) => [...restored.items, ...prev.filter((p) => !restored.items.some((r) => sameLine(r, p)))]);
+      setReady(true);
+    });
+    return () => { active = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
-    if (ready) saveCart(items);
+    if (ready) saveCart([...items, ...unknown.current.filter((u) => !items.some((i) => sameLine(i, u)))]);
   }, [items, ready]);
 
   const cartCount = items.reduce((s, i) => s + i.qty, 0);
@@ -104,6 +132,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const clearCart = useCallback(() => {
+    unknown.current = [];
     setItems([]);
   }, []);
 

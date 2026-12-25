@@ -117,6 +117,9 @@ async function load(fresh: boolean): Promise<Product[]> {
 /** Catálogo para mostrar (cacheado unos segundos). Incluye ocultos: filtrar con `!p.hidden`. */
 export const getCatalog = cache(() => load(false));
 
+/** Catálogo recién leído de la base, solo para mirar (no libera reservas). */
+export const getLiveCatalog = () => load(true);
+
 /** Catálogo recién leído de la base, para validar compras (nunca de caché). Antes libera reservas vencidas. */
 export const getFreshCatalog = async () => {
   await releaseExpiredReservations().catch((err) => console.error("[reservas] No se pudieron liberar las vencidas:", err));

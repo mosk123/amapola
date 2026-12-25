@@ -181,3 +181,46 @@ test("COM-14 una prenda que se vendió mientras compraba: avisa cuál es", async
   await page.getByRole("button", { name: "Confirmar pedido" }).click()
   await expect(page.getByText(/Prenda 23.*(agotado|disponible)/)).toBeVisible()
 })
+// Las páginas se guardan armadas con el catálogo de ese momento: /checkout puede no conocer una prenda recién cargada.
+// Ojo: cualquier compra de otra prueba las regenera, así que acá no se puede suponer si la página está vieja o al día.
+const guardado = (page) => page.evaluate(() => JSON.parse(localStorage.getItem("amapola-cart-v1") ?? "[]").map((l) => l.id))
+const idNuevo = () => `nueva-${Date.now()}-${test.info().parallelIndex}`
+async function cargar(id, estado = "disponible") {
+  await sql("insert into products(id,name,category,price,colors,sizes) values ($1,'Recién cargada','remeras',10000,'{azul}','{\"3-6 m\"}')", id)
+  await sql("insert into product_variants(product_id,color,size,status,payment_ref,sold_at) values ($1,'azul','3-6 m',$2,$3,$4)", id, estado, ...(estado === "vendida" ? ["mp:3", new Date()] : [null, null]))
+}
+/** Abre /checkout vacío (la página queda guardada) y deja esas prendas en el carrito del navegador. */
+async function conCarrito(page, ids) {
+  await page.goto("/checkout")
+  await page.waitForFunction(() => localStorage.getItem("amapola-cart-v1") === "[]")
+  await page.evaluate((ids) => localStorage.setItem("amapola-cart-v1", JSON.stringify(ids.map((id) => ({ id, color: "azul", size: "3-6 m" })))), ids)
+}
+test("COM-15 una prenda recién cargada no se pierde del carrito al ir a pagar", async ({ page }) => {
+  const id = idNuevo()
+  await conCarrito(page, [id])
+  await cargar(id)
+  await page.goto("/checkout")
+  await expect(page.locator("main").getByText("Recién cargada")).toBeVisible()
+  await expect(page.locator("main").getByText("$10.500").first()).toBeVisible()
+  expect(await guardado(page)).toEqual([id])
+})
+test("COM-16 si no puede consultar, la prenda queda guardada y vuelve después", async ({ page }) => {
+  const id = idNuevo()
+  await conCarrito(page, [id])
+  await sinInternet(page)
+  await page.goto("/checkout")
+  await expect(page.getByText(/no hay nada que llevar/)).toBeVisible()
+  expect(await guardado(page)).toEqual([id])
+  await cargar(id)
+  await page.unrouteAll()
+  await page.goto("/checkout")
+  await expect(page.locator("main").getByText("Recién cargada")).toBeVisible()
+})
+test("COM-17 lo vendido, oculto o inventado sí sale del carrito, y lo demás queda", async ({ page }) => {
+  const p = await prenda(24), id = idNuevo()
+  await conCarrito(page, [p.id, id, "oculta", "no-existe"])
+  await cargar(id, "vendida")
+  await page.goto("/checkout")
+  await expect(page.locator("main").getByText("Prenda 24")).toBeVisible()
+  await expect.poll(() => guardado(page)).toEqual([p.id])
+})
